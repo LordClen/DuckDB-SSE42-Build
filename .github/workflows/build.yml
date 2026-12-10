@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       duckdb_version:
-        description: 'DuckDB v2.0.1'
+        description: 'Tag ou versão do DuckDB (ex: v2.0.1)'
         required: true
         default: 'v2.0.1'
 
@@ -31,7 +31,8 @@ jobs:
           mkdir -p build && cd build
           cmake .. -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DBUILD_SHARED_LIBS=ON \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DENABLE_JEMALLOC=OFF \
             -DBUILD_EXTENSIONS="" \
             -DCMAKE_C_FLAGS="$CFLAGS" \
             -DCMAKE_CXX_FLAGS="$CXXFLAGS"
@@ -40,7 +41,7 @@ jobs:
       - name: Ajustar e Verificar ISA do binário Linux
         run: |
           objcopy --remove-section=.note.gnu.property build/duckdb || true
-          objcopy --remove-section=.note.gnu.property build/src/libduckdb.so || true
+          objcopy --remove-section=.note.gnu.property build/src/libduckdb.so 2>/dev/null || true
 
           echo "--- Notas ELF restantes ---"
           readelf -n build/duckdb || true
@@ -58,7 +59,7 @@ jobs:
         run: |
           mkdir -p dist-linux
           cp build/duckdb dist-linux/
-          cp build/src/libduckdb.so dist-linux/
+          cp build/src/libduckdb.so dist-linux/ 2>/dev/null || true
 
       - name: Disponibilizar Download (Linux)
         uses: actions/upload-artifact@v4
