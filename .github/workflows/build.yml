@@ -1,7 +1,7 @@
 name: Build DuckDB (x86-64-v2 / SSE4.2)
 
 on:
-  workflow_dispatch: # Permite rodar manualmente clicando em um botão
+  workflow_dispatch:
     inputs:
       duckdb_version:
         description: 'DuckDB v2.0.1'
@@ -23,8 +23,10 @@ jobs:
 
       - name: Configurar e Compilar (Linux)
         env:
-          CFLAGS: "-O2 -msse4.2 -mno-avx -mno-avx2 -mno-avx512f -mno-fma -mno-bmi -mno-bmi2"
-          CXXFLAGS: "-O2 -msse4.2 -mno-avx -mno-avx2 -mno-avx512f -mno-fma -mno-bmi -mno-bmi2"
+          CC: gcc
+          CXX: g++
+          CFLAGS: "-O2 -march=x86-64-v2 -mno-avx -mno-avx2 -mno-avx512f -mno-fma -mno-bmi -mno-bmi2"
+          CXXFLAGS: "-O2 -march=x86-64-v2 -mno-avx -mno-avx2 -mno-avx512f -mno-fma -mno-bmi -mno-bmi2"
         run: |
           mkdir -p build && cd build
           cmake .. -G Ninja \
@@ -35,9 +37,17 @@ jobs:
             -DCMAKE_CXX_FLAGS="$CXXFLAGS"
           cmake --build . --parallel
 
-      - name: Verificar ISA do binário Linux
+      - name: Ajustar e Verificar ISA do binário Linux
         run: |
+          objcopy --remove-section=.note.gnu.property build/duckdb || true
+          objcopy --remove-section=.note.gnu.property build/src/libduckdb.so || true
+
+          echo "--- Notas ELF restantes ---"
           readelf -n build/duckdb || true
+
+          echo "--- Objetos (.o) com marcação x86-64-v3 ---"
+          find build -name '*.o' -exec sh -c 'readelf -n "$1" 2>/dev/null | grep -q "x86-64-v3" && echo "$1"' _ {} \; || true
+
           if objdump -d build/duckdb | grep -Eq '\b(vmov|vpadd|vpbroadcast|vfmadd|vbroadcast)'; then
             echo "AVISO: Instruções AVX/FMA detectadas no binário!"
           else
@@ -77,8 +87,10 @@ jobs:
       - name: Configurar e Compilar (Windows)
         shell: msys2 {0}
         env:
-          CFLAGS: "-O2 -msse4.2 -mno-avx -mno-avx2 -mno-avx512f -mno-fma -mno-bmi -mno-bmi2"
-          CXXFLAGS: "-O2 -msse4.2 -mno-avx -mno-avx2 -mno-avx512f -mno-fma -mno-bmi -mno-bmi2"
+          CC: gcc
+          CXX: g++
+          CFLAGS: "-O2 -march=x86-64-v2 -mno-avx -mno-avx2 -mno-avx512f -mno-fma -mno-bmi -mno-bmi2"
+          CXXFLAGS: "-O2 -march=x86-64-v2 -mno-avx -mno-avx2 -mno-avx512f -mno-fma -mno-bmi -mno-bmi2"
         run: |
           mkdir -p build && cd build
           cmake .. -G Ninja \
@@ -87,7 +99,7 @@ jobs:
             -DBUILD_EXTENSIONS="" \
             -DCMAKE_C_FLAGS="$CFLAGS" \
             -DCMAKE_CXX_FLAGS="$CXXFLAGS"
-          cmake --build . --parallel
+          cmake --build . --parallel 2
 
       - name: Empacotar binários Windows
         shell: bash
