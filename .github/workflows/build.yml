@@ -65,15 +65,14 @@ jobs:
           repository: duckdb/duckdb
           ref: ${{ github.event.inputs.duckdb_version }}
 
-      - name: Configurar MSYS2 (MinGW64)
+      - name: Configurar MSYS2 (UCRT64)
         uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
-          update: true
+          msystem: UCRT64
           install: >-
-            mingw-w64-x86-64-gcc
-            mingw-w64-x86-64-cmake
-            mingw-w64-x86-64-ninja
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
 
       - name: Configurar e Compilar (Windows)
         shell: msys2 {0}
