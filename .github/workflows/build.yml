@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       duckdb_version:
-        description: 'Tag ou versão do DuckDB (ex: v2.0.1)'
+        description: 'DuckDB v1.5.0'
         required: true
-        default: 'v2.0.1'
+        default: 'v1.5.0'
 
 jobs:
   build-linux:
@@ -25,15 +25,14 @@ jobs:
         env:
           CC: gcc
           CXX: g++
-          CFLAGS: "-O2 -march=x86-64-v2 -mno-avx -mno-avx2 -mno-avx512f -mno-fma -mno-bmi -mno-bmi2"
-          CXXFLAGS: "-O2 -march=x86-64-v2 -mno-avx -mno-avx2 -mno-avx512f -mno-fma -mno-bmi -mno-bmi2"
+          CFLAGS: "-O1 -march=x86-64-v2 -mno-avx -mno-avx2 -mno-avx512f -mno-fma -mno-bmi -mno-bmi2"
+          CXXFLAGS: "-O1 -march=x86-64-v2 -mno-avx -mno-avx2 -mno-avx512f -mno-fma -mno-bmi -mno-bmi2"
         run: |
           mkdir -p build && cd build
           cmake .. -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DBUILD_SHARED_LIBS=OFF \
+            -DBUILD_SHARED_LIBS=ON \
             -DENABLE_JEMALLOC=OFF \
-            -DBUILD_EXTENSIONS="" \
             -DCMAKE_C_FLAGS="$CFLAGS" \
             -DCMAKE_CXX_FLAGS="$CXXFLAGS"
           cmake --build . --parallel
@@ -90,14 +89,13 @@ jobs:
         env:
           CC: gcc
           CXX: g++
-          CFLAGS: "-O2 -march=x86-64-v2 -mno-avx -mno-avx2 -mno-avx512f -mno-fma -mno-bmi -mno-bmi2"
-          CXXFLAGS: "-O2 -march=x86-64-v2 -mno-avx -mno-avx2 -mno-avx512f -mno-fma -mno-bmi -mno-bmi2"
+          CFLAGS: "-O1 -march=x86-64-v2 -mno-avx -mno-avx2 -mno-avx512f -mno-fma -mno-bmi -mno-bmi2"
+          CXXFLAGS: "-O1 -march=x86-64-v2 -mno-avx -mno-avx2 -mno-avx512f -mno-fma -mno-bmi -mno-bmi2"
         run: |
           mkdir -p build && cd build
           cmake .. -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DBUILD_SHARED_LIBS=ON \
-            -DBUILD_EXTENSIONS="" \
             -DCMAKE_C_FLAGS="$CFLAGS" \
             -DCMAKE_CXX_FLAGS="$CXXFLAGS"
           cmake --build . --parallel 2
