@@ -1,0 +1,89 @@
+name: Build DuckDB (SSE4.2 Baseline)
+
+on:
+  workflow_dispatch: # Permite rodar manualmente clicando em um botão
+    inputs:
+      duckdb_version:
+        description: 'DuckDB v2.0.1'
+        required: true
+        default: 'v2.0.1'
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código do DuckDB
+        uses: actions/checkout@v4
+        with:
+          repository: duckdb/duckdb
+          ref: ${{ github.event.inputs.duckdb_version }}
+
+      - name: Instalar Ninja
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+      - name: Configurar e Compilar (Linux)
+        run: |
+          mkdir build && cd build
+          cmake .. -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=ON \
+            -DBUILD_EXTENSIONS="" \
+            -DCMAKE_C_FLAGS="-O2 -msse4.2 -mno-avx -mno-avx2 -mno-bmi -mno-bmi2" \
+            -DCMAKE_CXX_FLAGS="-O2 -msse4.2 -mno-avx -mno-avx2 -mno-bmi -mno-bmi2"
+          cmake --build . --parallel
+
+      - name: Empacotar binários Linux
+        run: |
+          mkdir dist-linux
+          cp build/duckdb dist-linux/
+          cp build/src/libduckdb.so dist-linux/
+
+      - name: Disponibilizar Download (Linux)
+        uses: actions/upload-artifact@v4
+        with:
+          name: duckdb-linux-sse42
+          path: dist-linux/
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Baixar código do DuckDB
+        uses: actions/checkout@v4
+        with:
+          repository: duckdb/duckdb
+          ref: ${{ github.event.inputs.duckdb_version }}
+
+      - name: Configurar MSYS2 (MinGW64)
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+
+      - name: Configurar e Compilar (Windows)
+        shell: msys2 {0}
+        run: |
+          mkdir build && cd build
+          cmake .. -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=ON \
+            -DBUILD_EXTENSIONS="" \
+            -DCMAKE_C_FLAGS="-O2 -msse4.2 -mno-avx -mno-avx2 -mno-bmi -mno-bmi2" \
+            -DCMAKE_CXX_FLAGS="-O2 -msse4.2 -mno-avx -mno-avx2 -mno-bmi -mno-bmi2"
+          cmake --build . --parallel
+
+      - name: Empacotar binários Windows
+        shell: bash
+        run: |
+          mkdir dist-windows
+          cp build/duckdb.exe dist-windows/
+          cp build/src/libduckdb.dll dist-windows/
+
+      - name: Disponibilizar Download (Windows)
+        uses: actions/upload-artifact@v4
+        with:
+          name: duckdb-windows-sse42
+          path: dist-windows/
