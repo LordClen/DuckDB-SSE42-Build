@@ -1,4 +1,4 @@
-name: Build DuckDB (SSE4.2 Baseline)
+name: Build DuckDB (x86-64-v2 / SSE4.2)
 
 on:
   workflow_dispatch: # Permite rodar manualmente clicando em um botão
@@ -18,23 +18,35 @@ jobs:
           repository: duckdb/duckdb
           ref: ${{ github.event.inputs.duckdb_version }}
 
-      - name: Instalar Ninja
-        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Instalar Ninja e ferramentas de inspeção
+        run: sudo apt-get update && sudo apt-get install -y ninja-build binutils
 
       - name: Configurar e Compilar (Linux)
+        env:
+          CFLAGS: "-O2 -msse4.2 -mno-avx -mno-avx2 -mno-avx512f -mno-fma -mno-bmi -mno-bmi2"
+          CXXFLAGS: "-O2 -msse4.2 -mno-avx -mno-avx2 -mno-avx512f -mno-fma -mno-bmi -mno-bmi2"
         run: |
-          mkdir build && cd build
+          mkdir -p build && cd build
           cmake .. -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DBUILD_SHARED_LIBS=ON \
             -DBUILD_EXTENSIONS="" \
-            -DCMAKE_C_FLAGS="-O2 -msse4.2 -mno-avx -mno-avx2 -mno-bmi -mno-bmi2" \
-            -DCMAKE_CXX_FLAGS="-O2 -msse4.2 -mno-avx -mno-avx2 -mno-bmi -mno-bmi2"
+            -DCMAKE_C_FLAGS="$CFLAGS" \
+            -DCMAKE_CXX_FLAGS="$CXXFLAGS"
           cmake --build . --parallel
+
+      - name: Verificar ISA do binário Linux
+        run: |
+          readelf -n build/duckdb || true
+          if objdump -d build/duckdb | grep -Eq '\b(vmov|vpadd|vpbroadcast|vfmadd|vbroadcast)'; then
+            echo "AVISO: Instruções AVX/FMA detectadas no binário!"
+          else
+            echo "OK: Nenhuma instrução AVX/FMA óbvia encontrada."
+          fi
 
       - name: Empacotar binários Linux
         run: |
-          mkdir dist-linux
+          mkdir -p dist-linux
           cp build/duckdb dist-linux/
           cp build/src/libduckdb.so dist-linux/
 
@@ -59,26 +71,29 @@ jobs:
           msystem: MINGW64
           update: true
           install: >-
-            mingw-w64-x86_64-gcc
-            mingw-w64-x86_64-cmake
-            mingw-w64-x86_64-ninja
+            mingw-w64-x86-64-gcc
+            mingw-w64-x86-64-cmake
+            mingw-w64-x86-64-ninja
 
       - name: Configurar e Compilar (Windows)
         shell: msys2 {0}
+        env:
+          CFLAGS: "-O2 -msse4.2 -mno-avx -mno-avx2 -mno-avx512f -mno-fma -mno-bmi -mno-bmi2"
+          CXXFLAGS: "-O2 -msse4.2 -mno-avx -mno-avx2 -mno-avx512f -mno-fma -mno-bmi -mno-bmi2"
         run: |
-          mkdir build && cd build
+          mkdir -p build && cd build
           cmake .. -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DBUILD_SHARED_LIBS=ON \
             -DBUILD_EXTENSIONS="" \
-            -DCMAKE_C_FLAGS="-O2 -msse4.2 -mno-avx -mno-avx2 -mno-bmi -mno-bmi2" \
-            -DCMAKE_CXX_FLAGS="-O2 -msse4.2 -mno-avx -mno-avx2 -mno-bmi -mno-bmi2"
+            -DCMAKE_C_FLAGS="$CFLAGS" \
+            -DCMAKE_CXX_FLAGS="$CXXFLAGS"
           cmake --build . --parallel
 
       - name: Empacotar binários Windows
         shell: bash
         run: |
-          mkdir dist-windows
+          mkdir -p dist-windows
           cp build/duckdb.exe dist-windows/
           cp build/src/libduckdb.dll dist-windows/
 
